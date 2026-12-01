@@ -57,9 +57,7 @@ def init(device: str = "cuda") -> dict:
             GRAPH_STATUS.update(ok=False, detail=f"{type(e).__name__}: {e}")
     return {"chroma": {"tpl_policy": policy_collection.count(), "tpl_case": case_collection.count(),
                        "tpl_judgment": judgment_collection.count()},
-            "bm25": {k: len(v["texts"]) for k, v in BM25_CORPORA.items()},
-            "bm25_params": {k: dict(v["params"]) for k, v in BM25_CORPORA.items()},
-            "graphrag": dict(GRAPH_STATUS)}
+            "bm25": {k: len(v["texts"]) for k, v in BM25_CORPORA.items()}, "graphrag": dict(GRAPH_STATUS)}
 
 # ---------- 01 v6 cell 7（逐字沿用）----------
 # ========== 區塊四：查詢函式 ==========
@@ -139,11 +137,7 @@ print("✅ 查詢函式定義完成：search_policy() / search_case() / search_j
 
 # ---------- 01 v6 cell 11（逐字沿用）----------
 def _load_bm25_params(conn):
-    """讀該庫的 k1/b，依序：
-    1. bm25_best_params 表（8/12 調參結果，_Tuned.db 舊版有這張表）
-    2. metadata.recommended_k1 / recommended_b（Final_v3 起沒有 bm25_best_params，改放在這裡）
-    3. 保守預設值
-    少了第 2 段的話，Final_v3 會靜默掉回 1.5/0.75，而不是交接說明寫的 1.8/1.0。"""
+    """從 bm25_best_params 表讀該庫調好的 k1/b，讀不到就退回保守預設值"""
     try:
         cur = conn.cursor()
         cur.execute("SELECT k1, b FROM bm25_best_params LIMIT 1;")
@@ -151,14 +145,6 @@ def _load_bm25_params(conn):
         if row:
             return {"k1": row[0], "b": row[1]}
     except sqlite3.OperationalError:
-        pass
-    try:
-        cur = conn.cursor()
-        cur.execute("SELECT key, value FROM metadata WHERE key IN ('recommended_k1', 'recommended_b');")
-        meta = dict(cur.fetchall())
-        if "recommended_k1" in meta and "recommended_b" in meta:
-            return {"k1": float(meta["recommended_k1"]), "b": float(meta["recommended_b"])}
-    except (sqlite3.OperationalError, TypeError, ValueError):
         pass
     return {"k1": 1.5, "b": 0.75}
 
